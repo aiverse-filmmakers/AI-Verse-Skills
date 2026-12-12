@@ -23,6 +23,7 @@ import uuid
 from pathlib import Path
 
 try:  # package import
+    from .checked_generation import read_bytes
     from .generation_lifecycle import (
         ACTIVE_SCHEMA_VERSION,
         GENERATION_SCHEMA_VERSION,
@@ -44,6 +45,7 @@ try:  # package import
         verify_generation,
     )
 except ImportError:  # direct script execution
+    from checked_generation import read_bytes
     from generation_lifecycle import (
         ACTIVE_SCHEMA_VERSION,
         GENERATION_SCHEMA_VERSION,
@@ -338,7 +340,7 @@ def digest(root):
             h.update(os.readlink(p).encode("utf-8") + b"\0")
         elif p.is_file():
             h.update(rel.encode() + b"\0")
-            h.update(p.read_bytes())
+            h.update(read_bytes(p))
             h.update(b"\0")
     return h.hexdigest()
 
