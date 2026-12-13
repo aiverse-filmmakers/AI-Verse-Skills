@@ -14,9 +14,11 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 try:
+    from .checked_generation import pin_for_proposal
     from .admission import scan_package, write_admission_metadata, verify_admission_generation
     from .provider_contract_v1 import write_provider_metadata, verify_provider_generation
 except ImportError:
+    from checked_generation import pin_for_proposal
     from admission import scan_package, write_admission_metadata, verify_admission_generation
     from provider_contract_v1 import write_provider_metadata, verify_provider_generation
 
@@ -390,7 +392,7 @@ def submit_candidate(
             _consume_background_budget(impl, root, config)
 
         env = _validate_envelope(envelope)
-        pin = impl.pin_active_generation(root, impl.digest)
+        pin = pin_for_proposal(impl, root)
         proposal_id = str(env.get("candidate_id") or ("learn-" + uuid.uuid4().hex))
         proposal_dir = _proposal_path(root, proposal_id)
         candidate_digest = None
@@ -525,7 +527,7 @@ def _similarity(a: str, b: str) -> float:
 
 
 def _dedup_report(impl: Any, root: Path, proposal: Mapping[str, Any], candidate: Path) -> Dict[str, Any]:
-    pin = impl.pin_active_generation(Path(root), impl.digest)
+    pin = pin_for_proposal(impl, Path(root))
     candidate_text = (candidate / "SKILL.md").read_text(encoding="utf-8", errors="replace")
     nearest = []
     target = proposal.get("target_skill_id")
@@ -585,7 +587,7 @@ def evaluate_proposal(impl: Any, root: Path, proposal_id: str, *, auto_apply: bo
             dedup = _dedup_report(impl, root, proposal, candidate)
         permission_expansion = bool(proposal.get("requested_capabilities") or proposal.get("requested_dependencies"))
         connection_expansion = bool(proposal.get("requires_connection") or proposal.get("requires_credential"))
-        pin = impl.pin_active_generation(root, impl.digest)
+        pin = pin_for_proposal(impl, root)
         base_generation_changed = pin.generation_id != proposal.get("base_generation_id")
         target_changed = False
         if proposal.get("target_skill_id"):

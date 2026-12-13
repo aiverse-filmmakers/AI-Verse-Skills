@@ -18,8 +18,10 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 try:
     from . import generation_lifecycle as lifecycle
+    from .checked_generation import read_bytes, read_once
 except ImportError:
     import generation_lifecycle as lifecycle
+    from checked_generation import read_bytes, read_once
 
 ADMISSION_SCHEMA_VERSION = 1
 ADMISSION_FILENAME = "admission.json"
@@ -135,7 +137,7 @@ def scan_package(package_root: Path, *, max_text_bytes: int = 2_000_000) -> Dict
                 if not known_binary:
                     findings.append({"severity": "review", "code": "text-scan-budget", "path": rel_path.as_posix()})
                 continue
-            raw = path.read_bytes()
+            raw = read_bytes(path)
         except OSError:
             findings.append({"severity": "deny", "code": "unreadable-file", "path": rel_path.as_posix()})
             continue
@@ -362,12 +364,13 @@ def apply_admission(impl: Any) -> None:
         return errors
 
     def pin(root, digest_fn):
-        pinned = original_pin(Path(root), digest_fn)
-        if pinned.manifest.get("provider_contract") == "aiverse-capability-provider-v1":
-            errors = verify_admission_generation(impl, pinned.generation_path, pinned.generation_id)
-            if errors:
-                raise RuntimeError("Pinned generation failed package admission verification:\n" + "\n".join(errors))
-        return pinned
+        with read_once():
+            pinned = original_pin(Path(root), digest_fn)
+            if pinned.manifest.get("provider_contract") == "aiverse-capability-provider-v1":
+                errors = verify_admission_generation(impl, pinned.generation_path, pinned.generation_id)
+                if errors:
+                    raise RuntimeError("Pinned generation failed package admission verification:\n" + "\n".join(errors))
+            return pinned
 
     def rollback(root, digest_fn):
         pinned = original_rollback(Path(root), digest_fn)

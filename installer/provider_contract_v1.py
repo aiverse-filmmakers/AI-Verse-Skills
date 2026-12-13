@@ -17,8 +17,10 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 try:
     from . import generation_lifecycle as lifecycle
+    from .checked_generation import read_bytes
 except ImportError:  # direct script execution
     import generation_lifecycle as lifecycle
+    from checked_generation import read_bytes
 
 CONTRACT_ID = "aiverse-capability-provider-v1"
 PROVIDER_ID = "aiverse-skills"
@@ -160,7 +162,7 @@ def package_digest_v1(package_root: Path) -> str:
     for _, rel, path in sorted(files, key=lambda item: item[0]):
         h.update(rel.encode("utf-8"))
         h.update(b"\0")
-        h.update(path.read_bytes())
+        h.update(read_bytes(path))
         h.update(b"\0")
     return h.hexdigest()
 
@@ -180,7 +182,7 @@ def generation_content_digest(root: Path) -> str:
         if path.is_symlink():
             h.update(b"SYMLINK\0" + os.readlink(path).encode("utf-8"))
         else:
-            h.update(path.read_bytes())
+            h.update(read_bytes(path))
         h.update(b"\0")
     return h.hexdigest()
 
